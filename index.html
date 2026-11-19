@@ -38,7 +38,7 @@ input.bad,select.bad{border-color:var(--err)}
 <div class="clock"><span id="ck1"></span><b id="ck2" style="font-variant-numeric:tabular-nums"></b></div>
 <div id="app"></div>
 <script>
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzJXsbm3kWaUSGtwu4LaENdKqVcMsbhlbknKStXB9_X1YCa4osmgLN_y23YEI7A11nI/exec";
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwvVZgBWMYbiP-IWMo3HPiGeS3bTjjoIwlsqhONdM74Q7ujrLrkkcTdzagAhL0pQ9j5/exec";
 let PROJECTS = ["SPA","Mazzej-2","NXT","ICR-7","ICR-6","ICR-5","MCS","Factory"];
 let SUPS = new Set([713,759,763]);
 let DEPTS = {
@@ -62,7 +62,7 @@ let hist=null,adm=null;
 function applyCfg(c){if(c&&c.depts&&Object.keys(c.depts).length&&c.projects&&c.projects.length){DEPTS=c.depts;PROJECTS=c.projects;SUPS=new Set(c.sups||[]);ls.set("cfg",c);return true}return false}
 applyCfg(ls.get("cfg",null));
 if(dept&&!DEPTS[dept])dept=null;
-async function loadCfg(){try{const r=await fetch(SCRIPT_URL+"?action=cfg");const c=await r.json();if(applyCfg(c)&&!pending){if(dept&&!DEPTS[dept]){dept=null;localStorage.removeItem("dept");}else if(dept)fill();render();}}catch(e){}}
+async function loadCfg(){try{const r=await fetch(SCRIPT_URL+"?action=cfg&t="+Date.now(),{cache:"no-store"});const c=await r.json();if(applyCfg(c)&&!pending){if(dept&&!DEPTS[dept]){dept=null;localStorage.removeItem("dept");}else if(dept)fill();render();}}catch(e){}}
 const blank = () => ({project:"",item:"",desc:"",h1:"",h2:"",ev:false});
 const wl=()=>DEPTS[dept].workers.concat(extra);
 const minDate=()=>{const d=new Date(Date.now()-3*864e5);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
@@ -102,25 +102,13 @@ function cardHtml(w){
     :rows[c].map((r,i)=>rowHtml(c,i,r)).join("")+`<p style="margin:10px 0 0"><button class="sec" onclick="addRow(${c})">+ إضافة بند/مشروع آخر</button></p>`;
   return `<div class="card"><div class="top"><h2>${w[1]}${w[2]?` <span class="badge">(معار من ${esc(w[2])})</span>`:""}</h2>${w[2]?`<button class="del" onclick="rmExtra(${c})">إزالة</button>`:""}</div><label>مكان العمل</label><select data-loc="${c}">${LOCS.map(opt).join("")}</select>${body}</div>`;
 }
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-const mic=(c,i,f)=>SR?`<button class="sec" type="button" onclick="voice(${c},${i},'${f}',this)" title="إدخال صوتي">🎤</button>`:"";
-let rec=null;
-function voice(c,i,f,btn){
-  if(rec){rec.stop();return;}
-  let err="";rec=new SR();rec.lang="ar-EG";rec.interimResults=false;rec.maxAlternatives=1;btn.textContent="🔴";
-  rec.onresult=e=>{const t=e.results[0][0].transcript.trim(),r=rows[c][i];r[f]=(r[f]?r[f]+" ":"")+t;
-    const el=document.querySelector(`[data-c="${c}"][data-i="${i}"][data-f="${f}"]`);if(el)el.value=r[f];saveDraft();};
-  rec.onerror=e=>{err=e.error==="not-allowed"?"اسمح للتطبيق باستخدام الميكروفون من إعدادات المتصفح.":e.error==="network"?"التعرف على الصوت محتاج إنترنت.":e.error==="no-speech"?"ما سمعتش صوت، حاول تاني.":"تعذر التسجيل ("+e.error+")";};
-  rec.onend=()=>{rec=null;btn.textContent="🎤";if(err){notice={e:1,t:err};render();window.scrollTo(0,0);}};
-  try{rec.start();}catch(x){rec=null;btn.textContent="🎤";}
-}
 function rowHtml(c,i,r){
   const k=`data-c="${c}" data-i="${i}"`;
   return `<div class="row" id="r${c}_${i}">
    ${i>0?`<div style="text-align:left"><button class="del" onclick="delRow(${c},${i})">حذف الصف</button></div>`:""}
    <label>المشروع</label><select ${k} data-f="project"><option value="">— اختر —</option>${PROJECTS.map(p=>`<option ${r.project==p?"selected":""}>${p}</option>`).join("")}</select>
-   <label>البند</label><div style="display:flex;gap:6px"><input ${k} data-f="item" list="items" autocomplete="off" value="${esc(r.item)}" style="flex:1">${mic(c,i,"item")}</div>
-   <label>وصف العمل</label><div style="display:flex;gap:6px"><input ${k} data-f="desc" value="${esc(r.desc)}" style="flex:1">${mic(c,i,"desc")}</div>
+   <label>البند</label><input ${k} data-f="item" list="items" autocomplete="off" value="${esc(r.item)}">
+   <label>وصف العمل</label><input ${k} data-f="desc" value="${esc(r.desc)}">
    <label>ساعات العمل</label><input ${k} data-f="h1" type="number" inputmode="decimal" min="0" max="8" step="0.5" value="${esc(r.h1)}">
    <div class="chk"><input type="checkbox" id="ev${c}_${i}" ${k} data-f="ev" ${r.ev?"checked":""}><label for="ev${c}_${i}">اشتغل سهرة</label></div>
    ${r.ev?`<label>ساعات السهرة</label><input ${k} data-f="h2" type="number" inputmode="decimal" min="0" max="24" step="0.5" value="${esc(r.h2)}">`:""}</div>`;
@@ -135,7 +123,7 @@ function changeDept(){if(confirm("تغيير القسم؟")){dept=null;localStor
 function addRow(c){rows[c].push(blank());render();}
 function delRow(c,i){rows[c].splice(i,1);render();}
 
-async function openHist(){hist={st:"load"};render();try{const ac=new AbortController();setTimeout(()=>ac.abort(),20000);const r=await fetch(SCRIPT_URL+"?action=hist&dept="+encodeURIComponent(dept),{signal:ac.signal});const L=await r.json();hist=(Array.isArray(L)&&(!L.length||L[0].rows))?{st:"ok",list:L}:{st:"old"};}catch(e){hist={st:"err",m:String(e).slice(0,120)};}render();}
+async function openHist(){hist={st:"load"};render();try{const ac=new AbortController();setTimeout(()=>ac.abort(),20000);const r=await fetch(SCRIPT_URL+"?action=hist&dept="+encodeURIComponent(dept)+"&t="+Date.now(),{signal:ac.signal,cache:"no-store"});const L=await r.json();hist=(Array.isArray(L)&&(!L.length||L[0].rows))?{st:"ok",list:L}:{st:"old"};}catch(e){hist={st:"err",m:String(e).slice(0,120)};}render();}
 function histHtml(){
   let b;
   if(hist.st==="load")b="<p>جاري التحميل...</p>";
@@ -148,7 +136,9 @@ function histHtml(){
     b=`<select onchange="hist.fd=this.value;render()"><option value="">كل الأيام (${dates.length})</option>${dates.map(d=>`<option ${d===fd?"selected":""}>${d}</option>`).join("")}</select>
     <div class="srow"><span>${sel.length} إرسال</span><b>عمل ${t1} · سهرة ${t2} ساعة</b></div>`+(sel.length?sel.map(x=>batchHtml(x[0],x[1])).join(""):"<p>لا يوجد إرسال.</p>");
   }
-  return `<div class="modal"><div class="box tall"><div class="top"><h2>سجل ${dept} - آخر أسبوعين</h2><button class="sec" onclick="hist=null;render()">إغلاق</button></div>${b}</div></div>`;
+  const qn=ls.get("queue",[]).filter(x=>x.records&&x.records[0]&&x.records[0].dept===dept).length, rn=ls.get("rej",[]).length;
+  const wq=(qn?`<p class="warn">⏳ فيه ${qn} إرسال لسه ما وصلش للشيت، ومش هيظهر هنا لحد ما يوصل (اقفل السجل واضغط "إعادة المحاولة" تحت).</p>`:"")+(rn?`<p class="warn">⚠️ فيه ${rn} يومية مرفوضة لسه ما اتسجلتش (هتلاقي زر الاسترجاع فوق في الصفحة الرئيسية).</p>`:"");
+  return `<div class="modal"><div class="box tall"><div class="top"><h2>سجل ${dept} - آخر أسبوعين</h2><button class="sec" onclick="hist=null;render()">إغلاق</button></div>${wq}${b}</div></div>`;
 }
 function batchHtml(h,i){
   const by={};h.rows.forEach((r,k)=>(by[r.w]=by[r.w]||[]).push([r,k]));
@@ -259,39 +249,54 @@ function summaryHtml(){
    <div class="g2" style="margin-top:12px"><button class="sec" onclick="pending=null;render()">رجوع</button><button class="pri" onclick="confirmSend()">تأكيد وإرسال</button></div></div></div>`;
 }
 function confirmSend(){
-  const log=ls.get("sent",{});
-  const dup=[...new Set(pending.filter(r=>log[r.date+"|"+r.code]).map(r=>r.worker))];
-  if(dup.length&&!confirm("اتبعتت يومية لنفس التاريخ قبل كده للعمال: "+dup.join("، ")+"\nتبعت تاني؟"))return;
-  const q=ls.get("queue",[]);q.push({id:Date.now()+"-"+Math.random().toString(36).slice(2,8),records:pending,pass:dpass||undefined});ls.set("queue",q);
-  pending.forEach(r=>log[r.date+"|"+r.code]=1);
-  const ks=Object.keys(log);if(ks.length>600)ks.slice(0,ks.length-600).forEach(k=>delete log[k]);ls.set("sent",log);
+  const log=ls.get("sent",{}),q=ls.get("queue",[]),key=r=>r.date+"|"+r.code,inQ=new Set();
+  q.forEach(b=>(b.records||[]).forEach(r=>inQ.add(key(r))));
+  const dq=[...new Set(pending.filter(r=>inQ.has(key(r))).map(r=>r.worker))];
+  if(dq.length&&!confirm("في يومية لنفس التاريخ لسه ما وصلتش للشيت (للعمال: "+dq.join("، ")+").\nالأفضل تضغط إلغاء وتعمل \"إعادة المحاولة\" بدل ما تبعتها تاني.\nتبعت برضه؟"))return;
+  const dup=[...new Set(pending.filter(r=>log[key(r)]).map(r=>r.worker))];
+  if(dup.length&&!confirm("اتبعتت يومية لنفس التاريخ قبل كده ووصلت للشيت للعمال: "+dup.join("، ")+"\nتبعت تاني؟"))return;
+  q.push({id:Date.now()+"-"+Math.random().toString(36).slice(2,8),records:pending,pass:dpass||undefined});ls.set("queue",q);
   const it=ls.get("items",{}),cur=it[dept]||[];
   pending.forEach(r=>{if(r.item){const i=cur.indexOf(r.item);if(i>-1)cur.splice(i,1);cur.unshift(r.item);}});it[dept]=cur.slice(0,60);ls.set("items",it);
   const last=ls.get("last",{});last[dept]={rows,locs};ls.set("last",last);
   localStorage.removeItem("draft");pending=null;date=today();resetRows();notice={t:"جاري الإرسال..."};render();window.scrollTo(0,0);flush();
 }
 let flushing=false;
+const hasData=()=>extra.length>0||Object.keys(rows).some(c=>locs[c]==="أجازة"||(rows[c]||[]).some(r=>r.project||r.item||r.desc||r.h1||r.h2));
+function markSent(recs){const log=ls.get("sent",{});recs.forEach(r=>log[r.date+"|"+r.code]=1);const ks=Object.keys(log);if(ks.length>600)ks.slice(0,ks.length-600).forEach(k=>delete log[k]);ls.set("sent",log);}
+function addRej(b,why){const L=ls.get("rej",[]);L.push({b:{id:b.id,records:b.records},why});ls.set("rej",L);}
+function rejNotice(){const L=ls.get("rej",[]);if(!L.length)return null;const x=L[0],r0=(x.b.records||[])[0]||{},w=String(x.why||""),
+  why=w==="date"?"التاريخ غير مسموح.":w.startsWith("over:")?"ساعات ("+esc(w.slice(5))+") بتتجاوز 8 ساعات في اليوم مع إرساليات تانية (ممكن تعدّل القديمة من السجل).":esc(w);
+  return {e:1,t:`⚠️ اتـرفضت يومية ${esc(r0.date||"")} - ${esc(r0.dept||"")}: ${why}${L.length>1?` (+${L.length-1} مرفوضة كمان)`:""} <button class="sec" onclick="takeRej()">استرجاع اليومية للشاشة</button>`};}
+function takeRej(){const L=ls.get("rej",[]);if(!L.length)return;
+  if(hasData()&&!confirm("اللي مكتوب في الشاشة دلوقتي هيتمسح عشان تظهر اليومية المرفوضة. متابعة؟"))return;
+  const x=L.shift(),d=x.b.records&&x.b.records[0]&&x.b.records[0].dept;
+  if(d&&DEPTS[d]&&d!==dept){dept=d;ls.set("dept",d);}
+  restore(x.b);ls.set("rej",L);
+  notice=L.length?rejNotice():{t:"رجعت اليومية المرفوضة للشاشة. راجع الساعات وأعد الإرسال."};render();window.scrollTo(0,0);}
 async function flush(){
-  if(flushing)return;flushing=true;let sent=0,rej="";
+  if(flushing)return;flushing=true;let sent=0;const tried=new Set();
   try{
-    const q=ls.get("queue",[]);
-    while(q.length){
-      try{
-        const r=await fetch(SCRIPT_URL,{method:"POST",body:JSON.stringify(q[0])});
-        const t=(await r.text()).trim();
-        if(t==="ok"||t==="dup"){q.shift();sent++;ls.set("queue",q);}else if(t.startsWith("over:")||t==="date"){rej=t;restore(q.shift());ls.set("queue",q);}else break;
-      }catch(e){break;}
+    while(true){
+      const q0=ls.get("queue",[]),b=q0.find(x=>!tried.has(x.id));if(!b)break;
+      tried.add(b.id);let t;
+      try{const r=await fetch(SCRIPT_URL,{method:"POST",body:JSON.stringify(b)});t=(await r.text()).trim();}catch(e){break;}
+      const cur=ls.get("queue",[]),drop=()=>ls.set("queue",cur.filter(x=>x.id!==b.id));
+      if(t==="ok"||t==="dup"){drop();markSent(b.records);sent++;}
+      else if(t.startsWith("over:")||t==="date"){drop();addRej(b,t);}
+      else{const x=cur.find(y=>y.id===b.id);if(!x)continue;x.tries=(x.tries||0)+1;
+        if(x.tries>=5){drop();addRej(b,"رد غير متوقع من السيرفر: "+t.slice(0,60));}else ls.set("queue",cur);}
     }
   }finally{flushing=false;}
-  const left=ls.get("queue",[]).length;
-  if(rej)notice={e:1,t:rej==="date"?"⚠️ اتـرفض الإرسال: التاريخ غير مسموح. البيانات رجعت للشاشة.":"⚠️ اتـرفض الإرسال: ساعات ("+rej.slice(5)+") بتتجاوز 8 ساعات في اليوم مع إرساليات تانية. البيانات رجعت للشاشة، عدّلها وأعد الإرسال (أو عدّل القديمة من السجل)."};
+  const left=ls.get("queue",[]).length,rn=rejNotice();
+  if(rn)notice=rn;
   else if(left)notice={e:1,t:`⚠️ لم يتأكد وصول ${left} إرسال للشيت. البيانات محفوظة وسيُعاد الإرسال، أو اضغط "إعادة المحاولة".`};
   else if(sent)notice={t:"✅ تم الإرسال وتأكد وصوله للشيت"};
   render();
 }
 window.addEventListener("online",flush);
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
-resetRows();if(dept)loadDraft();render();if(ls.get("queue",[]).length)flush();loadCfg();
+resetRows();if(dept)loadDraft();{const rn=rejNotice();if(rn)notice=rn;}render();if(ls.get("queue",[]).length)flush();loadCfg();
 </script>
 </body>
 </html>
