@@ -31,6 +31,7 @@ button{font-family:inherit;font-size:15px;border:0;border-radius:8px;padding:10p
 .msg.e{background:#fbe5e2;color:#8a2218}
 .top{display:flex;justify-content:space-between;align-items:center}
 input.bad,select.bad{border-color:var(--err)}
+.mw{display:flex;gap:6px;align-items:stretch}.mw input{flex:1;min-width:0}.mic{background:transparent;border:1px solid var(--pri);color:var(--pri);padding:0 14px;font-size:20px;line-height:1}.mic.rec{background:var(--err);border-color:var(--err);color:#fff}
 .clock{position:fixed;top:0;left:0;right:0;z-index:20;background:var(--pri);color:#fff;font-size:13px;padding:7px 12px;display:flex;justify-content:space-between}body{padding-top:46px}
 </style>
 </head>
@@ -47,7 +48,7 @@ let DEPTS = {
  "الدهانات":{sup:"عماد جمعة",workers:[[763,"عماد جمعة حسين رمضان (مشرف)"],[722,"محمود محمد أحمد عبد المقصود"],[8012,"ناصر عويس شفيق محمد"],[8018,"مدبولي محمد مدبولي شافعي"]]},
  "التركيبات":{sup:"محمد بيومي",workers:[[759,"محمد بيومي سعد بيومي (مشرف)"],[817,"طارق سيد محمود موسى"],[818,"سلامه سلامه محمد عبد الجليل"],[887,"محمد عبد الرحمن احمد محمد الأسود"],[8022,"اسلام احمد محمد احمد"],[8024,"عبد الله محمد راشد علي منصور"],[8027,"ايمن عابدين حسن عبد اللاه"]]}
 };
-const VER="3.1";
+const VER="3.2";
 const LOCS=["المصنع","المشروع","أجازة"];
 const $ = s => document.querySelector(s);
 const ls = {get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -102,13 +103,30 @@ function cardHtml(w){
     :rows[c].map((r,i)=>rowHtml(c,i,r)).join("")+`<p style="margin:10px 0 0"><button class="sec" onclick="addRow(${c})">+ إضافة بند/مشروع آخر</button></p>`;
   return `<div class="card"><div class="top"><h2>${w[1]}${w[2]?` <span class="badge">(معار من ${esc(w[2])})</span>`:""}</h2>${w[2]?`<button class="del" onclick="rmExtra(${c})">إزالة</button>`:""}</div><label>مكان العمل</label><select data-loc="${c}">${LOCS.map(opt).join("")}</select>${body}</div>`;
 }
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const mb=()=>SR?'<button type="button" class="mic" onclick="mic(this)" aria-label="إدخال صوتي">🎤</button>':"";
+let rec=null;
+function mic(btn){
+  if(rec){try{rec.stop();}catch(e){}return;}
+  const inp=btn.previousElementSibling;if(!inp)return;
+  const r=new SR(),base=inp.value.trim(),reset=()=>{btn.classList.remove("rec");btn.textContent="🎤";rec=null;};
+  r.lang="ar-EG";r.interimResults=false;r.continuous=false;r.maxAlternatives=1;rec=r;btn.classList.add("rec");btn.textContent="⏹";
+  r.onresult=e=>{const t=Array.from(e.results).map(x=>x[0].transcript).join(" ").trim();
+    if(!t||!inp.isConnected)return;inp.value=(base?base+" ":"")+t;inp.dispatchEvent(new Event("input",{bubbles:true}));};
+  r.onerror=e=>{const k=e.error;
+    if(k==="not-allowed"||k==="service-not-allowed")alert("اسمح للمتصفح باستخدام الميكروفون (من إعدادات الموقع) وجرّب تاني.");
+    else if(k==="network")alert("الإدخال الصوتي محتاج اتصال بالإنترنت.");
+    else if(k==="audio-capture")alert("مش لاقي ميكروفون على الجهاز.");};
+  r.onend=reset;
+  try{r.start();}catch(e){reset();}
+}
 function rowHtml(c,i,r){
   const k=`data-c="${c}" data-i="${i}"`;
   return `<div class="row" id="r${c}_${i}">
    ${i>0?`<div style="text-align:left"><button class="del" onclick="delRow(${c},${i})">حذف الصف</button></div>`:""}
    <label>المشروع</label><select ${k} data-f="project"><option value="">— اختر —</option>${PROJECTS.map(p=>`<option ${r.project==p?"selected":""}>${p}</option>`).join("")}</select>
-   <label>البند</label><input ${k} data-f="item" list="items" autocomplete="off" value="${esc(r.item)}">
-   <label>وصف العمل</label><input ${k} data-f="desc" value="${esc(r.desc)}">
+   <label>البند</label><div class="mw"><input ${k} data-f="item" list="items" autocomplete="off" value="${esc(r.item)}">${mb()}</div>
+   <label>وصف العمل</label><div class="mw"><input ${k} data-f="desc" value="${esc(r.desc)}">${mb()}</div>
    <label>ساعات العمل</label><input ${k} data-f="h1" type="number" inputmode="decimal" min="0" max="8" step="0.5" value="${esc(r.h1)}">
    <div class="chk"><input type="checkbox" id="ev${c}_${i}" ${k} data-f="ev" ${r.ev?"checked":""}><label for="ev${c}_${i}">اشتغل سهرة</label></div>
    ${r.ev?`<label>ساعات السهرة</label><input ${k} data-f="h2" type="number" inputmode="decimal" min="0" max="24" step="0.5" value="${esc(r.h2)}">`:""}</div>`;
@@ -150,7 +168,7 @@ function editRow(i,k){const h=hist.list[i],r=h.rows[k];ed={id:h.id,k,w:r.w,f:{l:
 function edHtml(){const f=ed.f;return `<div class="modal" style="z-index:12"><div class="box"><h2>تعديل: ${esc(ed.w)}</h2>
  <label>مكان العمل</label><select id="el">${LOCS.map(o=>`<option ${f.l===o?"selected":""}>${o}</option>`).join("")}</select>
  <label>المشروع</label><select id="ep"><option value="">—</option>${PROJECTS.map(p=>`<option ${f.p===p?"selected":""}>${p}</option>`).join("")}</select>
- <label>البند</label><input id="ei" value="${esc(f.i)}"><label>وصف العمل</label><input id="ed" value="${esc(f.d)}">
+ <label>البند</label><div class="mw"><input id="ei" value="${esc(f.i)}">${mb()}</div><label>وصف العمل</label><div class="mw"><input id="ed" value="${esc(f.d)}">${mb()}</div>
  <div class="g2"><div><label>ساعات العمل (0-8)</label><input id="ea" type="number" inputmode="decimal" min="0" max="8" step="0.5" value="${f.a}"></div><div><label>ساعات السهرة</label><input id="eb" type="number" inputmode="decimal" min="0" max="24" step="0.5" value="${f.b}"></div></div>
  ${ed.m?`<div class="warn">${ed.m}</div>`:""}<div class="g2" style="margin-top:12px"><button class="sec" onclick="ed=null;render()">إلغاء</button><button class="pri" onclick="saveEdit()">حفظ</button></div></div></div>`;}
 async function saveEdit(){const L=$("#el").value,a=Number($("#ea").value||0),b=Number($("#eb").value||0);
